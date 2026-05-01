@@ -46,6 +46,10 @@
             android:name=".ui.AlumnoDashboardActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.MateriaDetalleActivity"
+            android:exported="false" />
+
         <service
             android:name=".ble.ServicioBeaconEmisor"
             android:exported="false"

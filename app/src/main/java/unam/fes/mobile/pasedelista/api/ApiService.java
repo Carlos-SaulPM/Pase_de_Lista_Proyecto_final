@@ -18,6 +18,7 @@ import unam.fes.mobile.pasedelista.models.Sesion;
 import unam.fes.mobile.pasedelista.models.AsistenciaBLERequest;
 import unam.fes.mobile.pasedelista.models.AsistenciaQRRequest;
 import unam.fes.mobile.pasedelista.models.SesionRequest;
+import unam.fes.mobile.pasedelista.models.ResumenAsistencia;
 
 public interface ApiService {
 
@@ -60,9 +61,18 @@ Call<ResponseBody> cerrarSesionByMateria(
             @Body AsistenciaBLERequest request
     );
 
-    @POST("api/asistencia/registrar-qr")
-    Call<AsistenciaResponse> registrarAsistenciaQR(
-            @Header("Authorization") String token,
-            @Body AsistenciaQRRequest request
-    );
+@POST("api/asistencia/registrar-qr")
+Call<AsistenciaResponse> registrarAsistenciaQR(
+@Header("Authorization") String token,
+@Body AsistenciaQRRequest request
+);
+
+@GET("api/asistencias/resumen")
+Call<List<ResumenAsistencia>> getResumenAsistencias(@Header("Authorization") String token);
+
+@GET("api/asistencias/{materia_id}")
+Call<List<AsistenciaResponse>> getAsistenciasByMateria(
+@Header("Authorization") String token,
+@Path("materia_id") int materiaId
+);
 }

@@ -133,16 +133,16 @@ public class ProfesorDashboardActivity extends AppCompatActivity implements Mate
         textNombre.setText("Profesor: " + tokenManager.getNombre());
     }
 
-    private void setupRecyclerViews() {
-        materiaAdapter = new MateriaAdapter();
-        materiaAdapter.setListener(this);
-        recyclerMaterias.setLayoutManager(new LinearLayoutManager(this));
-        recyclerMaterias.setAdapter(materiaAdapter);
+private void setupRecyclerViews() {
+materiaAdapter = new MateriaAdapter(false); // false = para profesor
+materiaAdapter.setListener(this);
+recyclerMaterias.setLayoutManager(new LinearLayoutManager(this));
+recyclerMaterias.setAdapter(materiaAdapter);
 
-        asistenciaAdapter = new AsistenciaAdapter();
-        recyclerAsistencias.setLayoutManager(new LinearLayoutManager(this));
-        recyclerAsistencias.setAdapter(asistenciaAdapter);
-    }
+asistenciaAdapter = new AsistenciaAdapter();
+recyclerAsistencias.setLayoutManager(new LinearLayoutManager(this));
+recyclerAsistencias.setAdapter(asistenciaAdapter);
+}
 
     private void setupListeners() {
         btnCerrarSesion.setOnClickListener(v -> cerrarSesion());
@@ -251,6 +251,12 @@ public void onIniciarAsistencia(Materia materia) {
 this.materiaActual = materia;
 // Intentar cerrar sesión existente antes de iniciar una nueva
 cerrarSesionExistente(materia.getId());
+}
+
+@Override
+public void onRegistrarAsistencia(Materia materia) {
+// Profesores no registran asistencia, solo alumnos
+Toast.makeText(this, "Los profesores inician la sesión, no registran asistencia", Toast.LENGTH_SHORT).show();
 }
 
 private void cerrarSesionExistente(int materiaId) {

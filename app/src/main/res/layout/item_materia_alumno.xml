@@ -47,12 +47,13 @@ android:foreground="?attr/selectableItemBackground">
 
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/iv_status"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@android:drawable/presence_online"
-            android:contentDescription="Estado" />
+        <View
+            android:id="@+id/viewEstadoAsistencia"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginStart="8dp"
+            android:layout_gravity="top"
+            android:background="@drawable/circle_indicator" />
 
     </LinearLayout>
 
@@ -141,15 +142,13 @@ android:foreground="?attr/selectableItemBackground">
 
     </LinearLayout>
 
-    <TextView
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRegistrarAsistencia"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Esperando a que el profesor inicie la sesión..."
-        android:textSize="12sp"
-        android:textColor="@color/on_surface_variant"
-        android:gravity="center"
-        android:layout_marginTop="12dp"
-        android:fontStyle="italic" />
+        android:text="Registrar Asistencia"
+        android:layout_marginTop="16dp"
+        app:icon="@android:drawable/stat_sys_data_bluetooth" />
 
 </LinearLayout>
 

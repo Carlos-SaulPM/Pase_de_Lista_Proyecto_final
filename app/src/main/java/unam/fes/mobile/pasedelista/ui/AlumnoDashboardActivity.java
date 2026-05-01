@@ -1,17 +1,10 @@
 package unam.fes.mobile.pasedelista.ui;
 
-import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -19,17 +12,15 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.zxing.integration.android.IntentIntegrator;
-import com.google.zxing.integration.android.IntentResult;
-
-import org.json.JSONObject;
-
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
-import java.util.UUID;
+import java.util.Locale;
+import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -37,125 +28,86 @@ import retrofit2.Response;
 import unam.fes.mobile.pasedelista.R;
 import unam.fes.mobile.pasedelista.adapter.MateriaAdapter;
 import unam.fes.mobile.pasedelista.api.RetrofitClient;
-import unam.fes.mobile.pasedelista.ble.AnuncianteBeacon;
-import unam.fes.mobile.pasedelista.models.AsistenciaResponse;
-import unam.fes.mobile.pasedelista.models.AsistenciaQRRequest;
 import unam.fes.mobile.pasedelista.models.Materia;
+import unam.fes.mobile.pasedelista.models.ResumenAsistencia;
 import unam.fes.mobile.pasedelista.socket.SocketManager;
-import unam.fes.mobile.pasedelista.utils.AndroidIdUtil;
 import unam.fes.mobile.pasedelista.utils.TokenManager;
 
 public class AlumnoDashboardActivity extends AppCompatActivity {
 
     private static final String TAG = "AlumnoDashboard";
-    private static final int PERMISSION_REQUEST_CODE = 101;
 
-private TextView textNombre;
-private RecyclerView rvMaterias;
-private LinearLayout layoutEsperando;
-private LinearLayout layoutSesionActiva;
-private TextView textMatriculaDisplay;
-private TextView textBeaconEstado;
-private Button btnActivarBeacon;
-private LinearLayout layoutAsistenciaExitosa;
-private TextView textEstadoAsistencia;
-private TextView textMetodoAsistencia;
-private Button btnScanQR;
-private TextView textLogs;
+    private TextView textNombre;
+    private RecyclerView rvMaterias;
+    private TextView textLogs;
 
-private TokenManager tokenManager;
-private SocketManager socketManager;
-private AnuncianteBeacon anuncianteBeacon;
-private MateriaAdapter materiaAdapter;
+    private TokenManager tokenManager;
+    private SocketManager socketManager;
+    private MateriaAdapter materiaAdapter;
 
-    private boolean beaconActivo = false;
-    private boolean asistenciaRegistrada = false;
-    private int sesionActualId = -1;
+    private final Map<Integer, String> resumenEstados = new HashMap<>();
 
-    private final String[] PERMISSIONS = {
-            Manifest.permission.BLUETOOTH,
-            Manifest.permission.BLUETOOTH_ADMIN,
-            Manifest.permission.BLUETOOTH_ADVERTISE,
-            Manifest.permission.BLUETOOTH_CONNECT
-    };
-
-    private final ActivityResultLauncher<String[]> permissionLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
-                boolean allGranted = true;
-                for (Boolean granted : result.values()) {
-                    if (!granted) allGranted = false;
-                }
-                if (allGranted) {
-                    log("Permisos BLE concedidos");
-                } else {
-                    log("Permisos BLE denegados");
-                }
-            });
-
-    private final ActivityResultLauncher<Intent> qrScannerLauncher = registerForActivityResult(
+    private final ActivityResultLauncher<Intent> materiaDetalleLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                IntentResult scanResult = IntentIntegrator.parseActivityResult(
-                        result.getResultCode(), result.getData());
-                if (scanResult != null) {
-                    if (scanResult.getContents() != null) {
-                        processQRContent(scanResult.getContents());
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    int materiaId = result.getData().getIntExtra("materia_id", -1);
+                    String estado = result.getData().getStringExtra("estado");
+                    if (materiaId != -1 && estado != null) {
+                        resumenEstados.put(materiaId, estado);
+                        materiaAdapter.setResumenEstados(resumenEstados);
                     }
                 }
+                loadResumenAsistencias();
             });
 
-@Override
-protected void onCreate(Bundle savedInstanceState) {
-super.onCreate(savedInstanceState);
-setContentView(R.layout.activity_alumno_dashboard);
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_alumno_dashboard);
 
-tokenManager = new TokenManager(this);
-socketManager = new SocketManager();
-anuncianteBeacon = new AnuncianteBeacon(this);
+        tokenManager = new TokenManager(this);
+        socketManager = new SocketManager();
 
-initViews();
-setupListeners();
-checkPermissions();
-setupSocket();
-loadMateriasInscritas();
-}
+        initViews();
+        setupSocket();
+        loadMateriasInscritas();
+    }
 
-private void initViews() {
-textNombre = findViewById(R.id.textNombre);
-rvMaterias = findViewById(R.id.rv_materias);
-layoutEsperando = findViewById(R.id.layoutEsperando);
-layoutSesionActiva = findViewById(R.id.layoutSesionActiva);
-textMatriculaDisplay = findViewById(R.id.textMatriculaDisplay);
-textBeaconEstado = findViewById(R.id.textBeaconEstado);
-btnActivarBeacon = findViewById(R.id.btnActivarBeacon);
-layoutAsistenciaExitosa = findViewById(R.id.layoutAsistenciaExitosa);
-textEstadoAsistencia = findViewById(R.id.textEstadoAsistencia);
-textMetodoAsistencia = findViewById(R.id.textMetodoAsistencia);
-btnScanQR = findViewById(R.id.btnScanQR);
-textLogs = findViewById(R.id.textLogs);
+    private void initViews() {
+        textNombre = findViewById(R.id.textNombre);
+        rvMaterias = findViewById(R.id.rv_materias);
+        textLogs = findViewById(R.id.textLogs);
 
-textNombre.setText("Alumno: " + tokenManager.getNombre());
-textMatriculaDisplay.setText("Matrícula: " + tokenManager.getMatricula());
+        textNombre.setText("Alumno: " + tokenManager.getNombre());
 
-setupRecyclerView();
-}
+        setupRecyclerView();
+    }
 
-private void setupRecyclerView() {
-materiaAdapter = new MateriaAdapter(true); // true = para alumno (sin botón de iniciar)
-materiaAdapter.setListener(new MateriaAdapter.OnMateriaClickListener() {
-@Override
-public void onIniciarAsistencia(Materia materia) {
-// Alumnos no inician sesiones, solo los profesores
-Toast.makeText(AlumnoDashboardActivity.this, "Esperando a que el profesor inicie la sesión...", Toast.LENGTH_SHORT).show();
-}
-});
-rvMaterias.setLayoutManager(new LinearLayoutManager(this));
-rvMaterias.setAdapter(materiaAdapter);
-}
+    private void setupRecyclerView() {
+        materiaAdapter = new MateriaAdapter(true);
+        materiaAdapter.setListener(new MateriaAdapter.OnMateriaClickListener() {
+            @Override
+            public void onIniciarAsistencia(Materia materia) {
+                Toast.makeText(AlumnoDashboardActivity.this, "Esperando a que el profesor inicie la sesi\u00f3n...", Toast.LENGTH_SHORT).show();
+            }
 
-    private void setupListeners() {
-        btnActivarBeacon.setOnClickListener(v -> toggleBeacon());
-        btnScanQR.setOnClickListener(v -> iniciarEscaneoQR());
+            @Override
+            public void onRegistrarAsistencia(Materia materia) {
+                log("Navegando a detalle de: " + materia.getNombre());
+                Intent intent = new Intent(AlumnoDashboardActivity.this, MateriaDetalleActivity.class);
+                intent.putExtra("materia_id", materia.getId());
+                intent.putExtra("materia_nombre", materia.getNombre());
+                intent.putExtra("materia_horario", materia.getHorarioCompleto());
+                intent.putExtra("materia_tolerancia", materia.getTolerancia_minutos());
+                if (materia.getProfesor() != null) {
+                    intent.putExtra("materia_profesor", materia.getProfesor().getNombre());
+                }
+                materiaDetalleLauncher.launch(intent);
+            }
+        });
+        rvMaterias.setLayoutManager(new LinearLayoutManager(this));
+        rvMaterias.setAdapter(materiaAdapter);
     }
 
     @Override
@@ -174,7 +126,6 @@ rvMaterias.setAdapter(materiaAdapter);
     }
 
     private void logout() {
-        stopBeacon();
         socketManager.disconnect();
         tokenManager.clear();
         Intent intent = new Intent(this, LoginActivity.class);
@@ -183,76 +134,88 @@ rvMaterias.setAdapter(materiaAdapter);
         finish();
     }
 
-private void checkPermissions() {
-boolean needsPermission = false;
-for (String permission : PERMISSIONS) {
-if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-needsPermission = true;
-break;
-}
-}
-if (needsPermission) {
-permissionLauncher.launch(PERMISSIONS);
-}
-}
-
-private void loadMateriasInscritas() {
-String token = "Bearer " + tokenManager.getToken();
-RetrofitClient.getApiService().getMateriasInscritas(token).enqueue(new Callback<List<Materia>>() {
-@Override
-public void onResponse(Call<List<Materia>> call, Response<List<Materia>> response) {
-if (response.isSuccessful() && response.body() != null) {
-materiaAdapter.setMaterias(response.body());
-log("Cargadas " + response.body().size() + " materias inscritas");
-} else {
-log("Error al cargar materias: " + response.code());
-}
-}
-
-@Override
-public void onFailure(Call<List<Materia>> call, Throwable t) {
-log("Error de conexión: " + t.getMessage());
-}
-});
-}
-
-private void setupSocket() {
-socketManager.setListener(new SocketManager.SocketListener() {
-@Override
-public void onSesionIniciada(int sesionId, String materiaNombre) {
-runOnUiThread(() -> {
-// Evitar sesiones duplicadas
-if (sesionActualId == sesionId) {
-    log("Sesión ya iniciada: " + materiaNombre);
-    return;
-}
-log("Sesión detectada: " + materiaNombre);
-sesionActualId = sesionId;
-showSesionActiva();
-iniciarBeacon();
-});
-}
-
+    private void loadMateriasInscritas() {
+        String token = "Bearer " + tokenManager.getToken();
+        RetrofitClient.getApiService().getMateriasInscritas(token).enqueue(new Callback<List<Materia>>() {
             @Override
-            public void onSesionCerrada(int sesionId) {
-                runOnUiThread(() -> {
-                    if (sesionId == sesionActualId) {
-                        log("Sesión cerrada por el profesor");
-                        stopBeacon();
-                        if (!asistenciaRegistrada) {
-                            resetToEsperando();
+            public void onResponse(Call<List<Materia>> call, Response<List<Materia>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    String today = getTodaySpanishName();
+                    List<Materia> filtered = new ArrayList<>();
+                    for (Materia m : response.body()) {
+                        if (m.getDias_semana() != null && m.getDias_semana().toUpperCase().contains(today)) {
+                            filtered.add(m);
                         }
                     }
+                    materiaAdapter.setMaterias(filtered);
+                    log("Cargadas " + filtered.size() + "/" + response.body().size() + " materias (hoy: " + today + ")");
+                    loadResumenAsistencias();
+                } else {
+                    log("Error al cargar materias: " + response.code());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<Materia>> call, Throwable t) {
+                log("Error de conexi\u00f3n: " + t.getMessage());
+            }
+        });
+    }
+
+    private String getTodaySpanishName() {
+        String[] dias = {"DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"};
+        int dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        return dias[dayOfWeek - 1];
+    }
+
+    private void loadResumenAsistencias() {
+        String token = "Bearer " + tokenManager.getToken();
+        RetrofitClient.getApiService().getResumenAsistencias(token).enqueue(new Callback<List<ResumenAsistencia>>() {
+            @Override
+            public void onResponse(Call<List<ResumenAsistencia>> call, Response<List<ResumenAsistencia>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    resumenEstados.clear();
+                    for (ResumenAsistencia r : response.body()) {
+                        String ultimo = r.getUltimoEstado();
+                        if (ultimo != null) {
+                            resumenEstados.put(r.getMateriaId(), ultimo);
+                        }
+                    }
+                    materiaAdapter.setResumenEstados(resumenEstados);
+                    log("Resumen asistencias actualizado: " + resumenEstados.size() + " materias con registro");
+                } else {
+                    log("No hay resumen de asistencias a\u00fan");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<ResumenAsistencia>> call, Throwable t) {
+                log("Error cargando resumen: " + t.getMessage());
+            }
+        });
+    }
+
+    private void setupSocket() {
+        socketManager.setListener(new SocketManager.SocketListener() {
+            @Override
+            public void onSesionIniciada(int sesionId, String materiaNombre) {
+                runOnUiThread(() -> {
+                    log("Sesi\u00f3n iniciada detectada: " + materiaNombre);
+                    Toast.makeText(AlumnoDashboardActivity.this, "Sesi\u00f3n iniciada: " + materiaNombre, Toast.LENGTH_SHORT).show();
                 });
             }
 
             @Override
+            public void onSesionCerrada(int sesionId) {
+                // No-op, handled by MateriaDetalleActivity
+            }
+
+            @Override
             public void onAsistenciaRegistrada(int sesionId, int alumnoId, String estado, String metodo) {
-                if (sesionId == sesionActualId && alumnoId == tokenManager.getUserId()) {
+                if (alumnoId == tokenManager.getUserId()) {
                     runOnUiThread(() -> {
-                        log("Mi asistencia fue registrada: " + estado + " (" + metodo + ")");
-                        showAsistenciaExitosa(estado, metodo);
-                        stopBeacon();
+                        log("Asistencia registrada: " + estado + " (" + metodo + ")");
+                        loadResumenAsistencias();
                     });
                 }
             }
@@ -263,7 +226,13 @@ iniciarBeacon();
             }
         });
         socketManager.connect();
-        socketManager.onConnect(() -> joinMateriasRooms());
+        socketManager.onConnect(() -> {
+            joinMateriasRooms();
+            String matricula = tokenManager.getMatricula();
+            if (matricula != null) {
+                socketManager.joinAlumno(matricula);
+            }
+        });
     }
 
     private void joinMateriasRooms() {
@@ -274,7 +243,6 @@ iniciarBeacon();
                 if (response.isSuccessful() && response.body() != null) {
                     for (Materia m : response.body()) {
                         socketManager.joinRoom(m.getId());
-                        log("Unido a materia: " + m.getNombre());
                     }
                 }
             }
@@ -286,124 +254,6 @@ iniciarBeacon();
         });
     }
 
-    private void showSesionActiva() {
-        if (asistenciaRegistrada) return;
-
-        layoutEsperando.setVisibility(View.GONE);
-        layoutSesionActiva.setVisibility(View.VISIBLE);
-        layoutAsistenciaExitosa.setVisibility(View.GONE);
-        textBeaconEstado.setText("Beacon: Inactivo");
-        btnActivarBeacon.setText("ACTIVAR BEACON (BLE)");
-        btnActivarBeacon.setEnabled(true);
-    }
-
-    private void resetToEsperando() {
-        layoutEsperando.setVisibility(View.VISIBLE);
-        layoutSesionActiva.setVisibility(View.GONE);
-        layoutAsistenciaExitosa.setVisibility(View.GONE);
-        beaconActivo = false;
-    }
-
-    private void toggleBeacon() {
-        if (!beaconActivo) {
-            iniciarBeacon();
-        } else {
-            stopBeacon();
-        }
-    }
-
-    private void iniciarBeacon() {
-        String matricula = tokenManager.getMatricula();
-        String androidId = AndroidIdUtil.getAndroidId(this);
-        String payload = matricula + "|" + androidId;
-
-        log("Iniciando beacon con payload: " + payload);
-
-        boolean iniciado = anuncianteBeacon.iniciarAnuncio(payload);
-        if (iniciado) {
-            beaconActivo = true;
-            textBeaconEstado.setText("Beacon: ACTIVO - Transmitiendo");
-            btnActivarBeacon.setText("DETENER BEACON");
-            log("Beacon iniciado correctamente");
-        } else {
-            log("Error al iniciar beacon");
-            Toast.makeText(this, "Error al iniciar beacon BLE", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void stopBeacon() {
-        if (beaconActivo) {
-            anuncianteBeacon.detenerAnuncio();
-            beaconActivo = false;
-            textBeaconEstado.setText("Beacon: Inactivo");
-            btnActivarBeacon.setText("ACTIVAR BEACON (BLE)");
-            log("Beacon detenido");
-        }
-    }
-
-    private void showAsistenciaExitosa(String estado, String metodo) {
-        asistenciaRegistrada = true;
-        layoutEsperando.setVisibility(View.GONE);
-        layoutSesionActiva.setVisibility(View.GONE);
-        layoutAsistenciaExitosa.setVisibility(View.VISIBLE);
-        textEstadoAsistencia.setText(estado);
-        textMetodoAsistencia.setText("Método: " + metodo);
-    }
-
-    private void iniciarEscaneoQR() {
-        IntentIntegrator integrator = new IntentIntegrator(this);
-        integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-        integrator.setPrompt("Escanea el QR del profesor");
-        integrator.setCameraId(0);
-        integrator.setBeepEnabled(true);
-        integrator.setBarcodeImageEnabled(false);
-        qrScannerLauncher.launch(integrator.createScanIntent());
-    }
-
-    private void processQRContent(String qrContent) {
-        try {
-            JSONObject qrData = new JSONObject(qrContent);
-            int sesionId = qrData.getInt("sesion_id");
-            int materiaId = qrData.getInt("materia_id");
-            String qrToken = qrData.getString("qr_token");
-
-            log("QR escaneado - Sesión: " + sesionId + ", Materia: " + materiaId);
-
-            String androidId = AndroidIdUtil.getAndroidId(this);
-            String matricula = tokenManager.getMatricula();
-
-            String token = "Bearer " + tokenManager.getToken();
-            AsistenciaQRRequest request = new AsistenciaQRRequest(
-                    matricula, qrToken, androidId, sesionId, materiaId
-            );
-            RetrofitClient.getApiService().registrarAsistenciaQR(token, request)
-                    .enqueue(new Callback<AsistenciaResponse>() {
-                        @Override
-                        public void onResponse(Call<AsistenciaResponse> call, Response<AsistenciaResponse> response) {
-                            if (response.isSuccessful() && response.body() != null) {
-                                AsistenciaResponse ar = response.body();
-                                if (ar.isSuccess()) {
-                                    log("Asistencia QR exitosa: " + ar.getEstado());
-                                    showAsistenciaExitosa(ar.getEstado(), "QR");
-                                } else {
-                                    log("Error: " + ar.getMensaje());
-                                    Toast.makeText(AlumnoDashboardActivity.this, ar.getMensaje(), Toast.LENGTH_SHORT).show();
-                                }
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(Call<AsistenciaResponse> call, Throwable t) {
-                            log("Error QR: " + t.getMessage());
-                        }
-                    });
-
-        } catch (Exception e) {
-            log("Error parseando QR: " + e.getMessage());
-            Toast.makeText(this, "QR inválido", Toast.LENGTH_SHORT).show();
-        }
-    }
-
     private void log(String message) {
         String current = textLogs.getText().toString();
         textLogs.setText(current + "\n> " + message);
@@ -412,7 +262,6 @@ iniciarBeacon();
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        stopBeacon();
         socketManager.disconnect();
     }
 }

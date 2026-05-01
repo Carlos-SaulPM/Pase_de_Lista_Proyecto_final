@@ -62,6 +62,13 @@ public class SocketManager {
         }
     }
 
+    public void joinAlumno(String matricula) {
+        if (socket != null) {
+            socket.emit("join_alumno", matricula);
+            Log.i(TAG, "Unido a la sala de alumno: " + matricula);
+        }
+    }
+
     public void leaveRoom(int materiaId) {
         if (socket != null) {
             socket.emit("leave_materia", materiaId);
