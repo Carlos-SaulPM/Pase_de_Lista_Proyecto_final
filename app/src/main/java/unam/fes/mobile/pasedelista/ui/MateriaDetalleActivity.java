@@ -269,8 +269,10 @@ public class MateriaDetalleActivity extends AppCompatActivity {
 
             if ("PRESENTE".equals(estado) || "RETARDO".equals(estado)) {
                 setEstadoVerde(estado, metodo);
+                Toast.makeText(this, "Asistencia confirmada: " + estado, Toast.LENGTH_LONG).show();
             } else {
                 setEstadoRojo(metodo);
+                Toast.makeText(this, "No se pudo registrar asistencia", Toast.LENGTH_LONG).show();
             }
 
             Intent resultIntent = new Intent();
@@ -278,7 +280,7 @@ public class MateriaDetalleActivity extends AppCompatActivity {
             resultIntent.putExtra("estado", estado != null ? estado : "FALTA");
             setResult(RESULT_OK, resultIntent);
 
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::finish, 2000);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::finish, 3500);
         });
     }
 

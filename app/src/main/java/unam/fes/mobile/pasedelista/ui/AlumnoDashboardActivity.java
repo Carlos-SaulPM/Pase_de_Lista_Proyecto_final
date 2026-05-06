@@ -210,15 +210,16 @@ public class AlumnoDashboardActivity extends AppCompatActivity {
                 // No-op, handled by MateriaDetalleActivity
             }
 
-            @Override
-            public void onAsistenciaRegistrada(int sesionId, int alumnoId, String estado, String metodo) {
-                if (alumnoId == tokenManager.getUserId()) {
-                    runOnUiThread(() -> {
-                        log("Asistencia registrada: " + estado + " (" + metodo + ")");
-                        loadResumenAsistencias();
-                    });
-                }
+        @Override
+        public void onAsistenciaRegistrada(int sesionId, int alumnoId, String estado, String metodo) {
+            if (alumnoId == tokenManager.getUserId()) {
+                runOnUiThread(() -> {
+                    log("Asistencia registrada: " + estado + " (" + metodo + ")");
+                    Toast.makeText(AlumnoDashboardActivity.this, "Asistencia confirmada: " + estado, Toast.LENGTH_LONG).show();
+                    loadResumenAsistencias();
+                });
             }
+        }
 
             @Override
             public void onError(String error) {
